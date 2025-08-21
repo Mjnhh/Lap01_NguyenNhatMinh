@@ -4,17 +4,167 @@
  */
 package view;
 
-/**
- *
- * @author ADMIN
- */
+import dao.DocGiaDAO;
+import model.DocGia;
+import java.sql.Date;
+import java.text.SimpleDateFormat;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+
 public class QuanLyDocGiaPanel extends javax.swing.JPanel {
 
-    /**
-     * Creates new form QuanLyDocGiaPanel
-     */
+    private DefaultTableModel model;
+    private DocGiaDAO docGiaDAO;
+
     public QuanLyDocGiaPanel() {
         initComponents();
+
+        docGiaDAO = new DocGiaDAO();
+        String[] tieude = {"Mã độc giả", "Họ tên", "Ngày sinh", "Địa chỉ", "SĐT", "Email"};
+        model = new DefaultTableModel(tieude, 0);
+        tblDocGia.setModel(model);
+
+        loadData();
+
+        // gán sự kiện cho các nút
+        btnThem.addActionListener(e -> themDocGia());
+        btnSua.addActionListener(e -> suaDocGia());
+        btnXoa.addActionListener(e -> xoaDocGia());
+        btnLamMoi.addActionListener(e -> lamMoi());
+        btnTimKiem.addActionListener(e -> timKiem());
+
+        // sự kiện click vào bảng
+        tblDocGia.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                int row = tblDocGia.getSelectedRow();
+                if (row >= 0) {
+                    txtHoTen.setText(model.getValueAt(row, 1).toString());
+                    try {
+                        java.util.Date d = new SimpleDateFormat("dd/MM/yyyy")
+                                .parse(model.getValueAt(row, 2).toString());
+                        txtNgaySinh.setDate(d);
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                    txtDiaChi.setText(model.getValueAt(row, 3).toString());
+                    txtDienThoai.setText(model.getValueAt(row, 4).toString());
+                    txtEmail.setText(model.getValueAt(row, 5).toString());
+                }
+            }
+        });
+    }
+
+    private void loadData() {
+        model.setRowCount(0);
+        List<DocGia> list = docGiaDAO.getAll();
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+
+        for (DocGia dg : list) {
+            model.addRow(new Object[]{
+                dg.getMaDocGia(),
+                dg.getHoTen(),
+                sdf.format(dg.getNgaySinh()),
+                dg.getDiaChi(),
+                dg.getSoDienThoai(),
+                dg.getEmail()
+            });
+        }
+    }
+
+    private void themDocGia() {
+        try {
+            String hoTen = txtHoTen.getText();
+            Date ngaySinh = new Date(txtNgaySinh.getDate().getTime());
+            String diaChi = txtDiaChi.getText();
+            String sdt = txtDienThoai.getText();
+            String email = txtEmail.getText();
+
+            DocGia dg = new DocGia(0, hoTen, ngaySinh, diaChi, sdt, email);
+            if (docGiaDAO.insertDocGia(dg)) {
+                JOptionPane.showMessageDialog(this, "Thêm thành công");
+                loadData();
+                lamMoi();
+            } else {
+                JOptionPane.showMessageDialog(this, "Thêm thất bại");
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Lỗi dữ liệu nhập");
+            e.printStackTrace();
+        }
+    }
+
+    private void suaDocGia() {
+        int row = tblDocGia.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Chọn độc giả để sửa");
+            return;
+        }
+        int ma = Integer.parseInt(model.getValueAt(row, 0).toString());
+        try {
+            String hoTen = txtHoTen.getText();
+            Date ngaySinh = new Date(txtNgaySinh.getDate().getTime());
+            String diaChi = txtDiaChi.getText();
+            String sdt = txtDienThoai.getText();
+            String email = txtEmail.getText();
+
+            DocGia dg = new DocGia(ma, hoTen, ngaySinh, diaChi, sdt, email);
+            if (docGiaDAO.updateDocGia(dg)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật thành công");
+                loadData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Cập nhật thất bại");
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Lỗi dữ liệu");
+            e.printStackTrace();
+        }
+    }
+
+    private void xoaDocGia() {
+        int row = tblDocGia.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Chọn độc giả để xóa");
+            return;
+        }
+        int ma = Integer.parseInt(model.getValueAt(row, 0).toString());
+        int confirm = JOptionPane.showConfirmDialog(this, "Xóa độc giả này?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (docGiaDAO.deleteDocGia(ma)) {
+                JOptionPane.showMessageDialog(this, "Xóa thành công");
+                loadData();
+                lamMoi();
+            } else {
+                JOptionPane.showMessageDialog(this, "Xóa thất bại");
+            }
+        }
+    }
+
+    private void timKiem() {
+        String keyword = JOptionPane.showInputDialog(this, "Nhập tên / SĐT / Email cần tìm:");
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            model.setRowCount(0);
+            List<DocGia> list = docGiaDAO.searchDocGia(keyword);
+            SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+            for (DocGia dg : list) {
+                model.addRow(new Object[]{
+                    dg.getMaDocGia(),
+                    dg.getHoTen(),
+                    sdf.format(dg.getNgaySinh()),
+                    dg.getDiaChi(),
+                    dg.getSoDienThoai(),
+                    dg.getEmail()
+                });
+            }
+        }
+    }
+
+    private void lamMoi() {
+        txtHoTen.setText("");
+        txtNgaySinh.setDate(null);
+        txtDiaChi.setText("");
+        txtDienThoai.setText("");
+        txtEmail.setText("");
     }
 
     /**
@@ -39,7 +189,6 @@ public class QuanLyDocGiaPanel extends javax.swing.JPanel {
         jLabel6 = new javax.swing.JLabel();
         jScrollPane2 = new javax.swing.JScrollPane();
         txtDiaChi = new javax.swing.JTextArea();
-        txtNgaySinh = new com.toedter.calendar.JDateChooser();
         jScrollPane1 = new javax.swing.JScrollPane();
         tblDocGia = new javax.swing.JTable();
         jPanel2 = new javax.swing.JPanel();
@@ -88,9 +237,7 @@ public class QuanLyDocGiaPanel extends javax.swing.JPanel {
                                     .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 174, javax.swing.GroupLayout.PREFERRED_SIZE)
                                     .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 174, javax.swing.GroupLayout.PREFERRED_SIZE))
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                                    .addComponent(txtNgaySinh, javax.swing.GroupLayout.DEFAULT_SIZE, 251, Short.MAX_VALUE)
-                                    .addComponent(txtHoTen)))))
+                                .addComponent(txtHoTen, javax.swing.GroupLayout.PREFERRED_SIZE, 251, javax.swing.GroupLayout.PREFERRED_SIZE))))
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addGroup(jPanel1Layout.createSequentialGroup()
@@ -116,9 +263,7 @@ public class QuanLyDocGiaPanel extends javax.swing.JPanel {
                     .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(txtHoTen, javax.swing.GroupLayout.DEFAULT_SIZE, 41, Short.MAX_VALUE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(jLabel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(txtNgaySinh, javax.swing.GroupLayout.DEFAULT_SIZE, 41, Short.MAX_VALUE))
+                .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -146,7 +291,6 @@ public class QuanLyDocGiaPanel extends javax.swing.JPanel {
                 "Title 1", "Title 2", "Title 3", "Title 4"
             }
         ));
-        tblDocGia.setRowHeight(20);
         jScrollPane1.setViewportView(tblDocGia);
 
         jPanel2.setBorder(javax.swing.BorderFactory.createEtchedBorder());
@@ -249,6 +393,7 @@ public class QuanLyDocGiaPanel extends javax.swing.JPanel {
     private javax.swing.JTextField txtDienThoai;
     private javax.swing.JTextField txtEmail;
     private javax.swing.JTextField txtHoTen;
-    private com.toedter.calendar.JDateChooser txtNgaySinh;
     // End of variables declaration//GEN-END:variables
 }
+
+
